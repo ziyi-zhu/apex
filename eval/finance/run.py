@@ -31,14 +31,14 @@ def parse_args():
     # Model configuration
     parser.add_argument("--api_provider", type=str, default="openrouter",
                         choices=["openrouter", "sambanova", "together", "openai", "commonstack"], help="API provider")
-    parser.add_argument("--generator_model", type=str, 
-                        default="DeepSeek-V3.1",
+    parser.add_argument("--generator_model", type=str,
+                        default="deepseek/deepseek-chat-v3.1",
                         help="Model for generator")
     parser.add_argument("--reflector_model", type=str,
-                        default="DeepSeek-V3.1",
+                        default="deepseek/deepseek-chat-v3.1",
                         help="Model for reflector")
     parser.add_argument("--curator_model", type=str,
-                        default="DeepSeek-V3.1",
+                        default="deepseek/deepseek-chat-v3.1",
                         help="Model for curator")
     
     # Training configuration
@@ -167,7 +167,7 @@ def load_initial_playbook(path):
 def main():
     """Main execution function."""
     args = parse_args()
-    
+
     print(f"\n{'='*60}")
     print(f"ACE SYSTEM")
     print(f"{'='*60}")
