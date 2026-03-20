@@ -22,8 +22,8 @@ def parse_args():
                              "'eval_only' for testing only with provided playbook")
 
     # Model configuration
-    parser.add_argument("--api_provider", type=str, default="sambanova",
-                        choices=["sambanova", "together", "openai", "commonstack"], help="API provider")
+    parser.add_argument("--api_provider", type=str, default="openrouter",
+                        choices=["openrouter", "sambanova", "together", "openai", "commonstack"], help="API provider")
     parser.add_argument("--generator_model", type=str,
                         default="DeepSeek-V3.1",
                         help="Model for generator")

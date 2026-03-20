@@ -13,7 +13,13 @@ load_dotenv()
 
 def initialize_clients(api_provider):
     """Initialize separate clients for generator, reflector, and curator"""
-    if api_provider == "sambanova":
+    if api_provider == "openrouter":
+        # OpenRouter: OpenAI-compatible gateway (default)
+        base_url = "https://openrouter.ai/api/v1"
+        api_key = os.getenv('OPENROUTER_API_KEY', '')
+        if not api_key:
+            raise ValueError("OpenRouter api key not found in environment variables")
+    elif api_provider == "sambanova":
         # Use SambaNova API
         base_url = "https://api.sambanova.ai/v1"
         api_key = os.getenv('SAMBANOVA_API_KEY', '')
@@ -39,7 +45,7 @@ def initialize_clients(api_provider):
             raise ValueError("Commonstack api key not found in environment variables")
     else:
         raise ValueError(
-            f"Invalid api_provider name: {api_provider}. Must be 'sambanova', 'together', 'openai', or 'commonstack'"
+            f"Invalid api_provider name: {api_provider}. Must be 'openrouter', 'sambanova', 'together', 'openai', or 'commonstack'"
         )
         
     generator_client = openai.OpenAI(api_key=api_key, base_url=base_url)
@@ -286,7 +292,7 @@ def evaluate_test_set(data_processor, generator, playbook, test_samples,
         
         print(f"\n📊 Final Accuracy: {accuracy:.3f} ({results['correct']}/{results['total']})")
     else:
-        results = {"accuracy": 0.0, "correct": 0, "total": 0}
+        final_results = {"accuracy": 0.0, "correct": 0, "total": 0, "no_answer": 0}
         error_logs = {}
         print(f"\n📊 No valid results!")
         
