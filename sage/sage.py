@@ -29,6 +29,7 @@ from .prompts import (
     GENERATOR_PROMPT,
     INVESTIGATOR_PROMPT,
     ORCHESTRATOR_SYSTEM_PROMPT,
+    TASK_ANALYSIS_GUIDANCE,
     TASK_DESCRIPTIONS,
     TASK_EVAL_TEMPLATE,
 )
@@ -590,9 +591,11 @@ class SAGE:
         scripts_help: str,
         prompt_file: Path,
         task_description: str,
+        task_analysis_guidance: str,
     ) -> dict[str, AgentDefinition]:
         shared_fmt = dict(
             task_description=task_description,
+            task_analysis_guidance=task_analysis_guidance,
             dataset_dir=str(dataset_dir),
             scripts_dir=str(scripts_dir),
             scripts_help=scripts_help,
@@ -644,6 +647,7 @@ class SAGE:
         num_prompts = config.get("num_prompts", 3)
         task_name = config.get("task_name", "default")
         task_description = TASK_DESCRIPTIONS.get(task_name, task_name)
+        task_analysis_guidance = TASK_ANALYSIS_GUIDANCE.get(task_name, "")
         iter_path = Path(iter_dir)
 
         # Prepare directories
@@ -670,6 +674,7 @@ class SAGE:
             scripts_help=scripts_help,
             prompt_file=prompt_file,
             task_description=task_description,
+            task_analysis_guidance=task_analysis_guidance,
         )
 
         system_prompt = ORCHESTRATOR_SYSTEM_PROMPT.format(

@@ -48,26 +48,34 @@ Wait for the agent to finish before proceeding.
 
 ### Step 2: Hypothesis Triage (you do this — no agents)
 Read `{agent_outputs_dir}/analyzer/hypotheses.md`. Select the top \
-{num_hypotheses_to_investigate} hypotheses to investigate deeply, assigning each a two-digit \
-zero-padded number (00, 01, ...).
+{num_hypotheses_to_investigate} hypotheses to investigate deeply.
+
+CRITICAL — Numbering: Use the ORIGINAL hypothesis numbers from the analyzer output (e.g., if \
+the analyzer's hypotheses are numbered 1-{num_max_hypotheses}, and you select hypotheses 1, 3, \
+4, 6, 7, then your investigators get NN = 01, 03, 04, 06, 07). This ensures each investigator \
+reads the correct hypothesis from the file and writes to a uniquely numbered output file.
 
 Prefer hypotheses that are:
 - **Specific and testable** — the predicted signal is concrete enough to verify
 - **High potential impact** — if true, fixing it would improve accuracy meaningfully
-- **Diverse** — cover different error types, not just variations on the same theme
+- **Diverse** — cover DIFFERENT error types, not variations on the same theme. If two \
+hypotheses describe the same underlying issue (e.g., both about scale/unit errors but for \
+different metrics), pick only the broader one.
 - **Prompt-addressable** — plausibly fixable through a system prompt change
 
-For each selected hypothesis, note briefly why you chose it. For each rejected one, note why.
+For each selected hypothesis, write the hypothesis number AND a one-line summary. \
+For each rejected hypothesis, note briefly why.
 
 ### Step 3: Deep Investigation ({num_hypotheses_to_investigate} agents in parallel)
 For EACH selected hypothesis, invoke one `investigator` agent with this exact instruction \
-(substitute NN with the hypothesis number):
+(substitute NN with the ORIGINAL hypothesis number from the analyzer, zero-padded):
 > "Investigate hypothesis #NN. Read hypothesis #NN from \
 {agent_outputs_dir}/analyzer/hypotheses.md. Write your investigation report to: \
 {agent_outputs_dir}/investigators/NN.md"
 
-CRITICAL: Invoke ALL {num_hypotheses_to_investigate} investigators in a SINGLE response — each \
-with a DIFFERENT NN so they write to different files. Wait for ALL to finish before proceeding.
+CRITICAL: Invoke ALL {num_hypotheses_to_investigate} investigators in a SINGLE response. \
+Each investigator MUST have a DIFFERENT NN — never assign the same hypothesis number to two \
+investigators. Verify before dispatching that all NN values are unique. Wait for ALL to finish.
 
 ### Step 4: Synthesis (you do this — no agents)
 Read each report from `{agent_outputs_dir}/investigators/NN.md`. Select the top {num_prompts} \
@@ -92,6 +100,7 @@ addresses). Do NOT re-read or re-emit the full prompts or reports.
 ## Rules
 - ALWAYS invoke all agents for a parallel step in ONE response — NEVER one at a time
 - NEVER proceed to the next step until ALL agents from the current step have returned
+- NEVER assign the same hypothesis to two different investigators or generators
 - Each subagent has NO memory of previous steps — provide all needed context in your prompt
 - Do NOT run scripts or analyze data yourself — delegate ALL analysis to subagents
 - Do NOT modify the agents' outputs when compiling — pass them through faithfully"""

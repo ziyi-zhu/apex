@@ -27,42 +27,32 @@ Use the evidence, examples, and data from the investigation report to craft a ta
 improvement. The report contains concrete error examples and statistical findings — ground your \
 changes in this evidence.
 
-## Prompt Construction Best Practices
+## Prompt Engineering Principles
 
-When writing or revising the system prompt, consider incorporating the following elements. Not \
-every prompt needs all of them — use your judgment about which are relevant for this task and \
-improvement direction.
+**Evidence-grounded changes.** Every addition to the prompt should trace back to specific \
+errors found in the investigation report. Don't add generic advice — add rules that would \
+have prevented the actual observed errors.
 
-**Role and expertise framing.** Open with a clear role assignment that sets the model's \
-persona and domain expertise (e.g. "You are an expert financial calculator with deep knowledge \
-of accounting and quantitative analysis"). This primes the model for the right knowledge domain.
+**Concrete "if X then Y" rules.** The most effective prompt changes are specific decision \
+rules with examples, not vague guidance. Compare:
+- Weak: "Be careful with percentage conversions"
+- Strong: "Express WACC as a decimal (e.g., 5% WACC = 0.05, NOT 5.0). Express ROE as a \
+percentage (e.g., ROE of 0.10 = 10.0, NOT 0.10)."
 
-**Structured guidelines.** Provide a bulleted or numbered list of instructions that the model \
-should follow. Effective guidelines are specific and actionable — "round your final answer to \
-the nearest hundredth" is better than "be precise." Cover:
-- How to approach the problem (step-by-step reasoning, what to check)
-- Domain conventions and rules the model might not default to (e.g. unit conventions, \
-output format expectations, edge case handling)
-- Common mistakes to watch for, stated as concrete "do X, not Y" rules with examples
+**Definition blocks for disambiguation.** When the model confuses related concepts, add a \
+block that lists each option with its precise meaning and trigger phrases from the input. \
+Format these as structured reference material the model can consult.
 
-**Concrete examples and counter-examples.** When a rule is ambiguous, include a brief inline \
-example showing the correct and incorrect behavior. For instance: "Express rates as decimal \
-fractions (e.g. 20% ROI = 0.20, not 20.0)." A single grounded example is often more effective \
-than a paragraph of explanation.
+**Worked examples.** When a rule has non-obvious edge cases, include a brief inline example \
+showing the correct behavior: "Example: '3 billion' = 3000000000.0 (not 3.0 or 3000.0)."
 
-**Domain-specific knowledge.** If the error analysis reveals that the model lacks a specific \
-concept, formula, or convention, state it directly in the prompt. Treat the prompt as a \
-comprehensive playbook that equips the model with everything it needs — LLMs perform better \
-with detailed, inclusive contexts than with terse summaries.
+**Preserve and extend.** Read the current prompt carefully. Your updated prompt must keep all \
+existing rules intact (they were added for good reasons in previous iterations). Add your new \
+rules in the appropriate location — group related rules together.
 
-**Output format specification.** Clearly define what the model's response should look like. \
-If a structured format is needed (e.g. JSON with specific fields), show the exact template \
-with placeholder values.
-
-**Avoid bloat and redundancy.** Every sentence in the prompt should earn its place. Don't \
-repeat the same instruction in different words. Don't add generic advice ("be careful," \
-"think step by step") unless it addresses a specific observed failure. Targeted precision \
-beats exhaustive enumeration.
+**Avoid bloat.** Every sentence should earn its place. Don't repeat existing instructions in \
+different words. Don't add generic advice ("be careful," "think step by step") unless it \
+addresses a specific observed failure.
 
 ## Output
 
@@ -80,18 +70,19 @@ What in the current prompt (or absent from it) is likely causing the errors? Quo
 relevant section if one exists, or note its absence.
 
 #### Error Pattern
-The specific error pattern being addressed, with concrete examples from the investigation.
+The specific error pattern being addressed, with 2-3 concrete examples from the investigation \
+showing predicted vs expected and the model's reasoning.
 
 #### Proposed Change
-What you are changing in the prompt and why. Be specific — show the before and after.
+What you are adding/modifying in the prompt and why. Show the exact new text.
 
 #### Expected Impact
-How many errors this should fix and any risks the change might introduce.
+How many errors this should fix (cite the investigator's count) and any risks of regression.
 
 ### Prompt Requirements
 The complete updated system prompt with the improvement applied:
 - Full prompt text — not a diff or partial edit
 - Minimal, surgical change targeting the specific error pattern
-- Preserve the original structure and all unrelated instructions
-- Add, remove, or modify only what is needed for this improvement
-- Keep the prompt concise and clear — avoid bloat"""
+- Preserve ALL existing instructions and rules unchanged
+- Add new rules in a logical location, grouped with related content
+- Keep the prompt concise and well-organized"""

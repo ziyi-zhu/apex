@@ -79,6 +79,33 @@ def format_finer_comparison(predicted, target):
     return "\n".join(lines)
 
 
+def detect_formula_metric(question):
+    """Identify the financial metric in a formula question."""
+    q_lower = question.lower()
+    keywords = {
+        "WACC": ["wacc", "weighted average cost of capital"],
+        "EAR": ["ear", "effective annual rate", "effective interest rate"],
+        "APR": ["apr", "annual percentage rate"],
+        "ROI": ["roi", "return on investment"],
+        "ROE": ["roe", "return on equity"],
+        "ROA": ["roa", "return on assets"],
+        "CAPM": ["capm", "expected return", "required return", "cost of equity"],
+        "NPV": ["npv", "net present value"],
+        "Sharpe Ratio": ["sharpe ratio"],
+        "Beta": ["beta"],
+        "Gross Profit Margin": ["gross profit margin", "gross margin"],
+        "Net Profit Margin": ["net profit margin", "net margin"],
+        "Operating Margin": ["operating margin"],
+        "Current Ratio": ["current ratio"],
+        "Black-Scholes": ["black-scholes", "black scholes", "option price"],
+    }
+    for metric, kws in keywords.items():
+        for kw in kws:
+            if kw in q_lower:
+                return metric
+    return None
+
+
 def print_result(r, task, show_response=False):
     status = "CORRECT" if r["is_correct"] else "INCORRECT"
     print(f"### Sample {r['index']} — {status}")
@@ -87,11 +114,13 @@ def print_result(r, task, show_response=False):
         sub_qs = extract_finer_questions(r["question"])
         print(f"**Sub-questions:**")
         for sq in sub_qs:
-            # Trim each to the entity+sentence part, not the full text
             print(f"  {sq[:300]}{'...' if len(sq) > 300 else ''}")
         print(f"**Answer comparison (per position):**")
         print(format_finer_comparison(r["predicted"], r["target"]))
     else:
+        metric = detect_formula_metric(r["question"]) if task == "formula" else None
+        if metric:
+            print(f"**Metric:** {metric}")
         print(f"**Question:** {r['question'][:400]}{'...' if len(r['question']) > 400 else ''}")
         if r.get("context"):
             ctx = r["context"]
@@ -111,6 +140,8 @@ def print_result(r, task, show_response=False):
                         print(f"  ⚠ Likely decimal vs % error (predicted is ~0.01× target)")
                     elif abs(ratio - 1000) < 50:
                         print(f"  ⚠ Likely unit scaling error (predicted is ~1000× target)")
+                    elif abs(ratio - 1) < 0.01 and abs(pred_f - tgt_f) > 0.001:
+                        print(f"  ⚠ Likely rounding/precision error (within 1%)")
             except (ValueError, TypeError):
                 pass
 

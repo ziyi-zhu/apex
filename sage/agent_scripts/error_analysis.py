@@ -84,12 +84,25 @@ def extract_finer_questions(question_text):
     return [question_text[-800:].strip()]
 
 
-def analyze_finer_errors(errors, top_n, show_confusion):
+def compute_per_tag_accuracy(all_results):
+    """Compute accuracy for each expected tag across all sub-questions."""
+    tag_correct = Counter()
+    tag_total = Counter()
+    for r in all_results:
+        pred_tags = [t.strip() for t in r["predicted"].split(",")]
+        tgt_tags = [t.strip() for t in r["target"].split(",")]
+        for i in range(min(len(pred_tags), len(tgt_tags))):
+            tag_total[tgt_tags[i]] += 1
+            if pred_tags[i] == tgt_tags[i]:
+                tag_correct[tgt_tags[i]] += 1
+    return tag_correct, tag_total
+
+
+def analyze_finer_errors(all_results, errors, top_n, show_confusion, show_per_tag):
     print(f"## FiNER Error Analysis ({len(errors)} incorrect samples)\n")
 
-    # Per-position error counts
     position_errors = Counter()
-    tag_confusion = Counter()  # (expected, predicted) pairs
+    tag_confusion = Counter()
     num_tags_wrong = Counter()
 
     for e in errors:
@@ -106,28 +119,38 @@ def analyze_finer_errors(errors, top_n, show_confusion):
                 wrong_in_sample += 1
         num_tags_wrong[wrong_in_sample] += 1
 
-    # How many sub-questions wrong per sample
     print(f"### Wrong sub-questions per sample\n")
     for n_wrong in sorted(num_tags_wrong):
         count = num_tags_wrong[n_wrong]
         print(f"  - {n_wrong} wrong: {count} samples ({count / len(errors) * 100:.1f}%)")
     print()
 
-    # Per-position breakdown
     print(f"### Errors by sub-question position\n")
     for pos in sorted(position_errors):
         cnt = position_errors[pos]
         print(f"  - Position {pos}: {cnt} errors ({cnt / len(errors) * 100:.1f}% of error cases)")
     print()
 
-    # Top confused tag pairs
     if show_confusion and tag_confusion:
         print(f"### Top confused tag pairs (expected → predicted)\n")
-        for (expected, predicted), count in tag_confusion.most_common(15):
+        for (expected, predicted), count in tag_confusion.most_common(25):
             print(f"  - `{expected}` → `{predicted}`: {count}×")
         print()
 
-    # Detailed error cases
+    if show_per_tag:
+        tag_correct, tag_total = compute_per_tag_accuracy(all_results)
+        tags_with_errors = [
+            (tag, tag_correct.get(tag, 0), tag_total[tag])
+            for tag in tag_total
+            if tag_correct.get(tag, 0) < tag_total[tag]
+        ]
+        tags_with_errors.sort(key=lambda x: (x[1] / x[2] if x[2] else 1, -x[2]))
+        print(f"### Per-tag accuracy (tags with errors, sorted by accuracy ascending)\n")
+        for tag, correct, total in tags_with_errors:
+            acc = correct / total * 100 if total else 0
+            print(f"  - `{tag}`: {correct}/{total} ({acc:.0f}%) — {total - correct} errors")
+        print()
+
     print(f"### Sample error cases (first {top_n})\n")
     for i, e in enumerate(errors[:top_n]):
         sub_qs = extract_finer_questions(e["question"])
@@ -180,6 +203,47 @@ def classify_formula_error(predicted, target):
     return "large_error"
 
 
+_METRIC_KEYWORDS = {
+    "WACC": ["wacc", "weighted average cost of capital"],
+    "EAR": ["ear", "effective annual rate", "effective interest rate", "effective rate"],
+    "APR": ["apr", "annual percentage rate"],
+    "ROI": ["roi", "return on investment"],
+    "ROE": ["roe", "return on equity"],
+    "ROA": ["roa", "return on assets"],
+    "CAPM/Expected Return": ["capm", "expected return", "required return", "cost of equity"],
+    "NPV": ["npv", "net present value"],
+    "Sharpe Ratio": ["sharpe ratio"],
+    "Jensen's Alpha": ["jensen", "alpha"],
+    "Beta": ["beta"],
+    "Gross Profit Margin": ["gross profit margin", "gross margin"],
+    "Net Profit Margin": ["net profit margin", "net margin"],
+    "Operating Margin": ["operating margin", "operating profit margin"],
+    "Current Ratio": ["current ratio"],
+    "Dividend Yield": ["dividend yield"],
+    "Dividend Payout": ["dividend payout", "payout ratio"],
+    "Inflation Rate": ["inflation rate"],
+    "Interest Coverage": ["interest coverage"],
+    "P/E Ratio": ["p/e ratio", "price-to-earnings", "price to earnings"],
+    "P/B Ratio": ["p/b ratio", "price-to-book", "price to book"],
+    "EPS": ["earnings per share", "eps"],
+    "Black-Scholes": ["black-scholes", "black scholes", "option price", "call option", "put option"],
+    "Put-Call Parity": ["put-call parity", "put call parity"],
+    "Annuity/NPV Payments": ["annuity", "periodic payment", "present value of"],
+    "PPP": ["purchasing power parity", "ppp"],
+    "Bond/Debt": ["bond price", "coupon", "yield to maturity", "ytm"],
+}
+
+
+def detect_financial_metric(question):
+    """Identify the financial metric in a question."""
+    q_lower = question.lower()
+    for metric, keywords in _METRIC_KEYWORDS.items():
+        for kw in keywords:
+            if kw in q_lower:
+                return metric
+    return "Other"
+
+
 def analyze_formula_errors(errors, top_n, show_scale):
     print(f"## Formula Error Analysis ({len(errors)} incorrect samples)\n")
 
@@ -208,6 +272,22 @@ def analyze_formula_errors(errors, top_n, show_scale):
         print(f"  - **{label}**: {count} ({count / len(errors) * 100:.1f}%)")
     print()
 
+    # Per-metric error breakdown
+    metric_errors = Counter()
+    metric_categories = {}
+    for e in errors:
+        metric = detect_financial_metric(e["question"])
+        cat = classify_formula_error(e["predicted"], e["target"])
+        metric_errors[metric] += 1
+        metric_categories.setdefault(metric, Counter())[cat] += 1
+
+    print(f"### Errors by financial metric\n")
+    for metric, count in metric_errors.most_common():
+        top_cats = metric_categories[metric].most_common(3)
+        cats_str = ", ".join(f"{cat_labels.get(c, c).split('(')[0].strip()} ({n})" for c, n in top_cats)
+        print(f"  - **{metric}**: {count} errors — {cats_str}")
+    print()
+
     if show_scale:
         scale_errors = [e for e in errors
                         if classify_formula_error(e["predicted"], e["target"])
@@ -215,8 +295,11 @@ def analyze_formula_errors(errors, top_n, show_scale):
                             "unit_scaling_1000x", "unit_scaling_div1000", "unit_scaling_1m")]
         if scale_errors:
             print(f"### Scale/unit error examples\n")
-            for e in scale_errors[:5]:
-                print(f"  - Sample {e['index']}: expected `{e['target']}`, got `{e['predicted']}`")
+            for e in scale_errors[:10]:
+                metric = detect_financial_metric(e["question"])
+                cat = classify_formula_error(e["predicted"], e["target"])
+                print(f"  - Sample {e['index']} ({metric}, {cat}): "
+                      f"expected `{e['target']}`, got `{e['predicted']}`")
                 q = e["question"][:200]
                 print(f"    Question: {q}{'...' if len(e['question']) > 200 else ''}")
             print()
@@ -225,7 +308,8 @@ def analyze_formula_errors(errors, top_n, show_scale):
     for i, e in enumerate(errors[:top_n]):
         cat = classify_formula_error(e["predicted"], e["target"])
         label = cat_labels.get(cat, cat)
-        print(f"**Error {i + 1}** (Sample {e['index']}) — {label}")
+        metric = detect_financial_metric(e["question"])
+        print(f"**Error {i + 1}** (Sample {e['index']}) — {metric} — {label}")
         q = e["question"][:300]
         print(f"- Question: {q}{'...' if len(e['question']) > 300 else ''}")
         print(f"- Expected:  `{e['target']}`")
@@ -261,6 +345,8 @@ def main():
                         help="Formula: show examples of scale/unit errors")
     parser.add_argument("--confusion", action="store_true",
                         help="FiNER: show top confused tag pairs")
+    parser.add_argument("--per-tag", action="store_true",
+                        help="FiNER: show per-tag accuracy breakdown")
     args = parser.parse_args()
 
     results_file = DATASET_DIR / "results.jsonl"
@@ -276,7 +362,9 @@ def main():
     errors = show_extraction_failures(errors)
 
     if task == "finer":
-        analyze_finer_errors(errors, args.top, show_confusion=args.confusion)
+        analyze_finer_errors(results, errors, args.top,
+                             show_confusion=args.confusion,
+                             show_per_tag=args.per_tag)
     elif task == "formula":
         analyze_formula_errors(errors, args.top, show_scale=args.scale)
     else:

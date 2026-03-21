@@ -6,7 +6,12 @@ from .orchestrator import ORCHESTRATOR_SYSTEM_PROMPT
 from .analyzer import ANALYZER_PROMPT
 from .investigator import INVESTIGATOR_PROMPT
 from .generator import GENERATOR_PROMPT
-from .task import TASK_EVAL_TEMPLATE, DEFAULT_TASK_PROMPTS, TASK_DESCRIPTIONS
+from .task import (
+    TASK_EVAL_TEMPLATE,
+    DEFAULT_TASK_PROMPTS,
+    TASK_DESCRIPTIONS,
+    TASK_ANALYSIS_GUIDANCE,
+)
 
 __all__ = [
     'ORCHESTRATOR_SYSTEM_PROMPT',
@@ -16,4 +21,5 @@ __all__ = [
     'TASK_EVAL_TEMPLATE',
     'DEFAULT_TASK_PROMPTS',
     'TASK_DESCRIPTIONS',
+    'TASK_ANALYSIS_GUIDANCE',
 ]
