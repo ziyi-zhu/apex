@@ -221,25 +221,84 @@ class SAGE:
     # Resume from previous run
     # ------------------------------------------------------------------
 
+    def _read_winning_prompt_from_iteration_dir(self, iter_dir: str, best_candidate_index: int) -> str:
+        cand_dir = os.path.join(iter_dir, "candidate_prompts")
+        if best_candidate_index == 0:
+            path = os.path.join(cand_dir, "candidate_0_current.txt")
+        else:
+            path = os.path.join(cand_dir, f"candidate_{best_candidate_index}.txt")
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+
+    def _reconstruct_iterations_from_disk(self, save_path: str) -> List[Dict[str, Any]]:
+        """Rebuild iteration list from iterations/iteration_*/iteration_results.json (no train_results.json)."""
+        iterations_dir = os.path.join(save_path, "iterations")
+        if not os.path.isdir(iterations_dir):
+            raise FileNotFoundError(f"Cannot resume: {iterations_dir} not found")
+
+        results: List[Dict[str, Any]] = []
+        n = 1
+        while True:
+            iter_dir = os.path.join(iterations_dir, f"iteration_{n}")
+            ir_path = os.path.join(iter_dir, "iteration_results.json")
+            if not os.path.exists(ir_path):
+                break
+            with open(ir_path, "r", encoding="utf-8") as f:
+                results.append(json.load(f))
+            n += 1
+
+        if not results:
+            raise FileNotFoundError(
+                f"Cannot resume: no train_results.json and no completed iterations under {iterations_dir}"
+            )
+        return results
+
     def _load_resume_state(self, save_path: str) -> int:
         """Load state from a previous run directory. Returns the number of completed iterations."""
         train_results_path = os.path.join(save_path, "train_results.json")
-        if not os.path.exists(train_results_path):
-            raise FileNotFoundError(f"Cannot resume: {train_results_path} not found")
 
-        with open(train_results_path, "r") as f:
-            train_results = json.load(f)
-
-        self.best_accuracy = train_results.get("best_accuracy", 0.0)
-        self._resumed_iterations = train_results.get("iterations", [])
+        if os.path.exists(train_results_path):
+            with open(train_results_path, "r", encoding="utf-8") as f:
+                train_results = json.load(f)
+            self.best_accuracy = train_results.get("best_accuracy", 0.0)
+            self._resumed_iterations = train_results.get("iterations", [])
+        else:
+            self._resumed_iterations = self._reconstruct_iterations_from_disk(save_path)
+            self.best_accuracy = 0.0
+            if self._resumed_iterations:
+                self.best_accuracy = float(
+                    self._resumed_iterations[-1].get("best_overall_accuracy", 0.0)
+                )
 
         best_prompt_path = os.path.join(save_path, "best_prompt.txt")
         if os.path.exists(best_prompt_path):
-            with open(best_prompt_path, "r") as f:
+            with open(best_prompt_path, "r", encoding="utf-8") as f:
                 self.best_prompt = f.read().strip()
-            self.current_prompt = self.best_prompt
+                self.current_prompt = self.best_prompt
+        elif self._resumed_iterations:
+            last = self._resumed_iterations[-1]
+            iter_num = last["iteration"]
+            best_idx = last["best_candidate_index"]
+            iter_dir = os.path.join(save_path, "iterations", f"iteration_{iter_num}")
+            win = self._read_winning_prompt_from_iteration_dir(iter_dir, best_idx)
+            self.best_prompt = win
+            self.current_prompt = win
 
         return len(self._resumed_iterations)
+
+    def _save_offline_checkpoint(self, save_path: str, iteration_results: List[Dict[str, Any]]) -> None:
+        """Persist train_results.json and best_prompt.txt so runs can resume after each iteration."""
+        best_prompt_path = os.path.join(save_path, "best_prompt.txt")
+        with open(best_prompt_path, "w", encoding="utf-8") as f:
+            f.write(self.best_prompt)
+
+        train_results_path = os.path.join(save_path, "train_results.json")
+        with open(train_results_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {"best_accuracy": self.best_accuracy, "iterations": iteration_results},
+                f,
+                indent=2,
+            )
 
     # ------------------------------------------------------------------
     # Offline iterative improvement
@@ -396,16 +455,9 @@ class SAGE:
             print(f"  Best accuracy this iteration: {best_acc:.3f}")
             print(f"  Best accuracy overall: {self.best_accuracy:.3f}")
 
+            self._save_offline_checkpoint(save_path, iteration_results)
+
         results["iteration_results"] = iteration_results
-
-        # Save best prompt
-        best_prompt_path = os.path.join(save_path, "best_prompt.txt")
-        with open(best_prompt_path, "w") as f:
-            f.write(self.best_prompt)
-
-        # Save all iteration results
-        with open(os.path.join(save_path, "train_results.json"), "w") as f:
-            json.dump({"best_accuracy": self.best_accuracy, "iterations": iteration_results}, f, indent=2)
 
         # --- Final test ---
         if test_samples:

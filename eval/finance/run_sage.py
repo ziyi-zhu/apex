@@ -17,10 +17,18 @@ Usage:
         --mode eval_only \
         --initial_prompt_path ./results/sage_run_.../best_prompt.txt \
         --save_path ./results
+
+    # Resume offline run (same --task_name as the run folder; --num_iterations = target total)
+    python -m eval.finance.run_sage \
+        --task_name finer \
+        --mode offline \
+        --resume_from ./results/sage_run_YYYYMMDD_HHMMSS_finer_offline \
+        --num_iterations 10
 """
 import os
 import json
 import argparse
+from pathlib import Path
 
 from .data_processor import DataProcessor
 from sage import SAGE
@@ -78,10 +86,17 @@ def parse_args():
                         help="Path to a previous SAGE run directory to continue from")
 
     # Output
-    parser.add_argument("--save_path", type=str, required=True,
-                        help="Directory to save results")
+    parser.add_argument("--save_path", type=str, default=None,
+                        help="Directory for new runs (parent of sage_run_*). "
+                        "Optional when --resume_from is set (defaults to parent of that path).")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.save_path is None:
+        if args.resume_from:
+            args.save_path = str(Path(args.resume_from).resolve().parent)
+        else:
+            parser.error("the following arguments are required: --save_path")
+    return args
 
 
 def load_data(data_path: str):
@@ -131,6 +146,21 @@ def load_initial_prompt(path):
 
 def main():
     args = parse_args()
+
+    if args.resume_from:
+        resume_path = os.path.abspath(args.resume_from)
+        if not os.path.isdir(resume_path):
+            raise FileNotFoundError(f"--resume_from is not a directory: {resume_path}")
+        prev_cfg = os.path.join(resume_path, "run_config.json")
+        if os.path.isfile(prev_cfg):
+            with open(prev_cfg, "r", encoding="utf-8") as f:
+                prev = json.load(f)
+            prev_task = prev.get("task_name")
+            if prev_task and prev_task != args.task_name:
+                raise ValueError(
+                    f"--task_name {args.task_name!r} does not match resumed run "
+                    f"({prev_task!r} in {prev_cfg}). Use --task_name {prev_task!r}."
+                )
 
     print(f"\n{'=' * 60}")
     print("SAGE SYSTEM — Finance Benchmark")
