@@ -73,6 +73,10 @@ def parse_args():
     parser.add_argument("--max_test_samples", type=int, default=None,
                         help="Limit test samples (for quick testing)")
 
+    # Resume
+    parser.add_argument("--resume_from", type=str, default=None,
+                        help="Path to a previous APEX run directory to continue from")
+
     # Output
     parser.add_argument("--save_path", type=str, required=True,
                         help="Directory to save results")
@@ -177,6 +181,8 @@ def main():
         "test_workers": args.test_workers,
         "save_dir": args.save_path,
     }
+    if args.resume_from:
+        config["resume_from"] = args.resume_from
 
     apex_system.run(
         mode=args.mode,

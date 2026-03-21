@@ -105,16 +105,25 @@ class APEX:
         num_iterations = config.get("num_iterations", 5)
         num_prompts = config.get("num_prompts", 3)
         test_workers = config.get("test_workers", 20)
+        resume_from = config.get("resume_from")
 
         # Resolve initial prompt
         if self.current_prompt is None:
             self.current_prompt = DEFAULT_TASK_PROMPTS.get(task_name, "")
         self.best_prompt = self.current_prompt
 
-        # Setup run directory
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        run_folder = f"apex_run_{timestamp}_{task_name}_{mode}"
-        save_path = os.path.join(save_dir, run_folder)
+        # Setup run directory — reuse previous dir when resuming
+        if resume_from:
+            save_path = resume_from
+            self._load_resume_state(save_path)
+            print(f"\nResuming from {save_path}")
+            print(f"  Loaded best accuracy: {self.best_accuracy:.3f}")
+            print(f"  Loaded prompt tokens: {count_tokens(self.current_prompt)}")
+        else:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            run_folder = f"apex_run_{timestamp}_{task_name}_{mode}"
+            save_path = os.path.join(save_dir, run_folder)
+
         os.makedirs(save_path, exist_ok=True)
         log_dir = os.path.join(save_path, "detailed_llm_logs")
         os.makedirs(log_dir, exist_ok=True)
@@ -130,6 +139,8 @@ class APEX:
             "num_prompts": num_prompts,
             "config": config,
         }
+        if resume_from:
+            run_config["resumed_from"] = resume_from
         with open(os.path.join(save_path, "run_config.json"), "w") as f:
             json.dump(run_config, f, indent=2)
 
@@ -143,6 +154,8 @@ class APEX:
             print(f"Train samples: {len(train_samples)}")
             print(f"Iterations: {num_iterations}")
             print(f"Prompts per iteration: {num_prompts}")
+            if resume_from:
+                print(f"Resuming from: {resume_from}")
             if test_samples:
                 print(f"Test samples: {len(test_samples)}")
         else:
@@ -205,6 +218,30 @@ class APEX:
         return results
 
     # ------------------------------------------------------------------
+    # Resume from previous run
+    # ------------------------------------------------------------------
+
+    def _load_resume_state(self, save_path: str) -> int:
+        """Load state from a previous run directory. Returns the number of completed iterations."""
+        train_results_path = os.path.join(save_path, "train_results.json")
+        if not os.path.exists(train_results_path):
+            raise FileNotFoundError(f"Cannot resume: {train_results_path} not found")
+
+        with open(train_results_path, "r") as f:
+            train_results = json.load(f)
+
+        self.best_accuracy = train_results.get("best_accuracy", 0.0)
+        self._resumed_iterations = train_results.get("iterations", [])
+
+        best_prompt_path = os.path.join(save_path, "best_prompt.txt")
+        if os.path.exists(best_prompt_path):
+            with open(best_prompt_path, "r") as f:
+                self.best_prompt = f.read().strip()
+            self.current_prompt = self.best_prompt
+
+        return len(self._resumed_iterations)
+
+    # ------------------------------------------------------------------
     # Offline iterative improvement
     # ------------------------------------------------------------------
 
@@ -221,10 +258,21 @@ class APEX:
         num_prompts = config.get("num_prompts", 3)
         test_workers = config.get("test_workers", 20)
         task_name = config.get("task_name", "default")
+        resume_from = config.get("resume_from")
         results = {}
 
-        # --- Initial test ---
-        if test_samples:
+        # Determine start iteration when resuming
+        start_iteration = 1
+        iteration_results = []
+
+        if resume_from and hasattr(self, "_resumed_iterations"):
+            start_iteration = len(self._resumed_iterations) + 1
+            iteration_results = list(self._resumed_iterations)
+            print(f"\nResuming: {len(self._resumed_iterations)} iterations already done, "
+                  f"starting from iteration {start_iteration}")
+
+        # --- Initial test (skip when resuming — already done) ---
+        if not resume_from and test_samples:
             print(f"\n{'=' * 60}")
             print("INITIAL TEST (before optimization)")
             print(f"{'=' * 60}\n")
@@ -234,13 +282,22 @@ class APEX:
             )
             results["initial_test_results"] = initial_test
             print(f"Initial Test Accuracy: {initial_test['accuracy']:.3f}\n")
+        elif resume_from:
+            initial_results_path = os.path.join(save_path, "final_results.json")
+            if os.path.exists(initial_results_path):
+                with open(initial_results_path, "r") as f:
+                    prev_results = json.load(f)
+                if "initial_test_results" in prev_results:
+                    results["initial_test_results"] = {
+                        k: v for k, v in prev_results["initial_test_results"].items()
+                        if k != "detailed_results"
+                    }
 
         # --- Iterations ---
         iterations_dir = os.path.join(save_path, "iterations")
         os.makedirs(iterations_dir, exist_ok=True)
-        iteration_results = []
 
-        for iteration in range(1, num_iterations + 1):
+        for iteration in range(start_iteration, num_iterations + 1):
             print(f"\n{'=' * 60}")
             print(f"ITERATION {iteration}/{num_iterations}")
             print(f"{'=' * 60}")
