@@ -60,7 +60,7 @@ def parse_args():
                         help="Agent effort level")
 
     # APEX configuration
-    parser.add_argument("--num_iterations", type=int, default=5,
+    parser.add_argument("--num_iterations", type=int, default=10,
                         help="Number of optimization iterations")
     parser.add_argument("--num_prompts", type=int, default=3,
                         help="Number of new prompts to generate per iteration")

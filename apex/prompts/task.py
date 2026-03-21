@@ -31,10 +31,54 @@ TASK_DESCRIPTIONS = {
         "conversions, or formula application. Answers are floating-point numbers."
     ),
     "mind2web": (
-        "Web Agent Action Prediction — predict the correct action to take on a webpage "
-        "given a task description and page elements."
+        "Web Agent Action Prediction — given a navigation task, action history, and a list "
+        "of ~200 numbered candidate page elements, select the correct element index and "
+        "specify the action (CLICK, TYPE with text, or SELECT with option value). "
+        "Answer format: [element_index] ACTION_TYPE [element_tag] element_text: value"
+    ),
+    "mind2web_small": (
+        "Web Agent Action Prediction — given a navigation task, action history, and a list "
+        "of ~200 numbered candidate page elements, select the correct element index and "
+        "specify the action (CLICK, TYPE with text, or SELECT with option value). "
+        "Answer format: [element_index] ACTION_TYPE [element_tag] element_text: value"
+    ),
+    "mind2web2": (
+        "Web Agent Action Prediction — given a navigation task, action history, and a list "
+        "of ~50 numbered candidate page elements, select the correct element index and "
+        "specify the action (CLICK, TYPE with text, or SELECT with option value). "
+        "Answer format: [element_index] ACTION_TYPE [element_tag] element_text: value"
+    ),
+    "mind2web2_small": (
+        "Web Agent Action Prediction — given a navigation task, action history, and a list "
+        "of ~50 numbered candidate page elements, select the correct element index and "
+        "specify the action (CLICK, TYPE with text, or SELECT with option value). "
+        "Answer format: [element_index] ACTION_TYPE [element_tag] element_text: value"
     ),
 }
+
+_MIND2WEB_DEFAULT_PROMPT = """\
+You are a web navigation agent that selects the correct page element and action to complete a task.
+
+Given a task description, your action history so far, and a numbered list of candidate page elements, \
+you must identify which element to interact with and what action to take.
+
+Guidelines:
+- Read the task description carefully to understand the goal
+- Review the action history to understand what has already been done
+- Examine each candidate element's tag, text content, and attributes
+- Select the element most relevant to the next required action
+- Determine the correct operation: CLICK (buttons, links, checkboxes), TYPE (text inputs), \
+or SELECT (dropdowns)
+- For TYPE: provide the exact text to enter
+- For SELECT: provide the exact option value to select
+- For CLICK: no value needed
+- Your answer must follow this exact format: \
+[element_index] ACTION_TYPE [element_tag] element_text: value
+
+Examples:
+- [3] CLICK [button] "Submit"
+- [12] TYPE [input] "Search": New York
+- [7] SELECT [combobox] "Sort by": Price: Low to High"""
 
 DEFAULT_TASK_PROMPTS = {
     "finer": """\
@@ -63,4 +107,9 @@ Guidelines:
 - Double-check arithmetic at each step
 - Round your final answer to the nearest hundredth when necessary
 - Your final answer should be a plain floating point number""",
+
+    "mind2web": _MIND2WEB_DEFAULT_PROMPT,
+    "mind2web_small": _MIND2WEB_DEFAULT_PROMPT,
+    "mind2web2": _MIND2WEB_DEFAULT_PROMPT,
+    "mind2web2_small": _MIND2WEB_DEFAULT_PROMPT,
 }

@@ -7,12 +7,13 @@ Usage:
     python view_results.py --incorrect           # Show all incorrect results
     python view_results.py --correct             # Show all correct results
     python view_results.py --index 42            # Show specific sample by index
-    python view_results.py --n 20               # Limit number of results shown
-    python view_results.py --incorrect --n 5    # Show first 5 errors
-    python view_results.py --show-response      # Include full model response
+    python view_results.py --n 20                # Limit number of results shown
+    python view_results.py --incorrect --n 5     # Show first 5 errors
+    python view_results.py --show-response       # Include full model response
 """
 import argparse
 import json
+import re
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -29,22 +30,93 @@ def load_results(path):
     return results
 
 
-def print_result(r, show_response=False):
+def detect_task(results):
+    """Detect task type from the data."""
+    if not results:
+        return "unknown"
+    sample = results[0]
+    q = sample.get("question", "")
+    t = sample.get("target", "")
+    if "Output US GAAP tags" in q or "US GAAP" in q:
+        return "finer"
+    try:
+        float(t)
+        return "formula"
+    except (ValueError, TypeError):
+        pass
+    return "generic"
+
+
+def extract_finer_questions(question_text):
+    """
+    FiNER questions start with a huge XBRL tag list. Extract just the actual
+    numbered sub-questions from the end of the question text.
+    """
+    # Find the section after "Answer the following N independent questions"
+    match = re.search(r'Answer the following \d+ independent questions.*?\n(.*)', question_text, re.DOTALL)
+    if match:
+        remainder = match.group(1).strip()
+        # Split into numbered questions
+        parts = re.split(r'\n(?=\d+\.)', remainder)
+        return [p.strip() for p in parts if p.strip()]
+    # Fallback: grab the last 1000 chars which contain the actual questions
+    return [question_text[-1000:].strip()]
+
+
+def format_finer_comparison(predicted, target):
+    """Show per-position tag comparison for FiNER comma-separated answers."""
+    pred_tags = [t.strip() for t in predicted.split(",")]
+    tgt_tags = [t.strip() for t in target.split(",")]
+    n = max(len(pred_tags), len(tgt_tags))
+    lines = []
+    for i in range(n):
+        p = pred_tags[i] if i < len(pred_tags) else "(missing)"
+        t = tgt_tags[i] if i < len(tgt_tags) else "(missing)"
+        mark = "✓" if p == t else "✗"
+        lines.append(f"  [{i+1}] {mark}  predicted: {p}")
+        if p != t:
+            lines.append(f"        expected: {t}")
+    return "\n".join(lines)
+
+
+def print_result(r, task, show_response=False):
     status = "CORRECT" if r["is_correct"] else "INCORRECT"
     print(f"### Sample {r['index']} — {status}")
-    print(f"**Question:** {r['question'][:500]}")
-    if r.get("context"):
-        ctx = r["context"]
-        if len(ctx) > 500:
-            ctx = ctx[:500] + "..."
-        print(f"**Context:** {ctx}")
-    print(f"**Expected:** {r['target']}")
-    print(f"**Predicted:** {r['predicted']}")
+
+    if task == "finer":
+        sub_qs = extract_finer_questions(r["question"])
+        print(f"**Sub-questions:**")
+        for sq in sub_qs:
+            # Trim each to the entity+sentence part, not the full text
+            print(f"  {sq[:300]}{'...' if len(sq) > 300 else ''}")
+        print(f"**Answer comparison (per position):**")
+        print(format_finer_comparison(r["predicted"], r["target"]))
+    else:
+        print(f"**Question:** {r['question'][:400]}{'...' if len(r['question']) > 400 else ''}")
+        if r.get("context"):
+            ctx = r["context"]
+            print(f"**Context:** {ctx[:400]}{'...' if len(ctx) > 400 else ''}")
+        print(f"**Expected:**  {r['target']}")
+        print(f"**Predicted:** {r['predicted']}")
+
+        if task == "formula":
+            try:
+                pred_f = float(r["predicted"])
+                tgt_f = float(r["target"])
+                if tgt_f != 0:
+                    ratio = pred_f / tgt_f
+                    if abs(ratio - 100) < 5:
+                        print(f"  ⚠ Likely % vs decimal error (predicted is ~100× target)")
+                    elif abs(ratio - 0.01) < 0.005:
+                        print(f"  ⚠ Likely decimal vs % error (predicted is ~0.01× target)")
+                    elif abs(ratio - 1000) < 50:
+                        print(f"  ⚠ Likely unit scaling error (predicted is ~1000× target)")
+            except (ValueError, TypeError):
+                pass
+
     if show_response and r.get("response"):
         resp = r["response"]
-        if len(resp) > 2000:
-            resp = resp[:2000] + "..."
-        print(f"**Full Response:**\n{resp}")
+        print(f"**Full Response:**\n{resp[:2000]}{'...' if len(resp) > 2000 else ''}")
     print()
 
 
@@ -65,11 +137,12 @@ def main():
         return
 
     results = load_results(results_file)
+    task = detect_task(results)
 
     summary_file = DATASET_DIR / "summary.json"
     if summary_file.exists():
         summary = json.loads(summary_file.read_text())
-        print(f"# Evaluation Summary\n")
+        print(f"# Evaluation Summary  (task: {task})\n")
         print(f"- **Total:** {summary['total']}")
         print(f"- **Correct:** {summary['correct']} ({summary['accuracy']:.1%})")
         print(f"- **Incorrect:** {summary['incorrect']} ({1 - summary['accuracy']:.1%})")
@@ -91,7 +164,7 @@ def main():
 
     print(f"Showing {len(results)} result(s):\n")
     for r in results:
-        print_result(r, show_response=args.show_response)
+        print_result(r, task, show_response=args.show_response)
 
 
 if __name__ == "__main__":
