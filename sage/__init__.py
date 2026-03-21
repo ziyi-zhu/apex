@@ -1,20 +1,19 @@
 """
-APEX (Agentic Prompt EXploration) System
+SAGE — multi-agent iterative prompt optimization for benchmark tasks.
 
-Multi-agent iterative prompt optimization for benchmark tasks.
 Uses Claude Agent SDK subagents (analyzer, investigator, generator)
 to analyze evaluation errors and propose improved system prompts.
 
 Usage:
-    from apex import APEX
+    from sage import SAGE
 
-    apex_system = APEX(
+    sage_system = SAGE(
         api_provider="openrouter",
         task_model="deepseek/deepseek-chat-v3.1",
         agent_model="sonnet",
     )
 
-    results = apex_system.run(
+    results = sage_system.run(
         mode="offline",
         train_samples=train_data,
         test_samples=test_data,
@@ -28,8 +27,8 @@ Usage:
     )
 """
 
-from .apex import APEX
+from .sage import SAGE
 
-__all__ = ["APEX"]
+__all__ = ["SAGE"]
 
 __version__ = "1.0.0"

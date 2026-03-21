@@ -1,6 +1,5 @@
 """
-APEX (Agentic Prompt EXploration) System
-Multi-agent iterative prompt optimization for benchmark tasks.
+SAGE — multi-agent iterative prompt optimization for benchmark tasks.
 
 Architecture per iteration:
     1. Evaluate current prompt on train set
@@ -47,7 +46,7 @@ DEFAULT_AGENT_MAX_BUDGET_USD = 50.0
 DEFAULT_AGENT_EFFORT: Literal["low", "medium", "high"] = "high"
 
 
-class APEX:
+class SAGE:
     """
     Multi-agent iterative prompt optimization system.
 
@@ -97,7 +96,7 @@ class APEX:
         config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         if mode not in ("offline", "eval_only"):
-            raise ValueError(f"APEX supports 'offline' and 'eval_only' modes, got '{mode}'")
+            raise ValueError(f"SAGE supports 'offline' and 'eval_only' modes, got '{mode}'")
 
         config = config or {}
         task_name = config.get("task_name", "default")
@@ -121,7 +120,7 @@ class APEX:
             print(f"  Loaded prompt tokens: {count_tokens(self.current_prompt)}")
         else:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            run_folder = f"apex_run_{timestamp}_{task_name}_{mode}"
+            run_folder = f"sage_run_{timestamp}_{task_name}_{mode}"
             save_path = os.path.join(save_dir, run_folder)
 
         os.makedirs(save_path, exist_ok=True)
@@ -145,7 +144,7 @@ class APEX:
             json.dump(run_config, f, indent=2)
 
         print(f"\n{'=' * 60}")
-        print(f"APEX SYSTEM — {mode.upper().replace('_', ' ')} MODE")
+        print(f"SAGE SYSTEM — {mode.upper().replace('_', ' ')} MODE")
         print(f"{'=' * 60}")
         print(f"Task: {task_name}")
         print(f"Task model: {self.task_model}")
@@ -438,8 +437,8 @@ class APEX:
                 self.api_provider,
                 self.task_model,
                 full_prompt,
-                role="apex_eval",
-                call_id=f"apex_eval_{i}",
+                role="sage_eval",
+                call_id=f"sage_eval_{i}",
                 max_tokens=max_tokens,
                 log_dir=log_dir,
             )

@@ -1,5 +1,5 @@
 """
-Task-specific default prompts and evaluation templates for APEX.
+Task-specific default prompts and evaluation templates for SAGE.
 """
 
 TASK_EVAL_TEMPLATE = """{system_prompt}

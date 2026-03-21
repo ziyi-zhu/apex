@@ -1,5 +1,5 @@
 """
-Analyzer agent prompt for the APEX pipeline.
+Analyzer agent prompt for the SAGE pipeline.
 Analyzes evaluation results and surfaces error-pattern hypotheses.
 """
 

@@ -1,5 +1,5 @@
 """
-Generator agent prompt for the APEX pipeline.
+Generator agent prompt for the SAGE pipeline.
 Produces a complete updated system prompt for a specific improvement direction.
 """
 

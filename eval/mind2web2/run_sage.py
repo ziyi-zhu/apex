@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Entry point for APEX on the Mind2Web web navigation benchmark (~50 candidates).
+Entry point for SAGE on the Mind2Web web navigation benchmark (~50 candidates).
 
 Usage:
     # Offline optimization
-    python -m eval.mind2web2.run_apex \
+    python -m eval.mind2web2.run_sage \
         --task_name mind2web2_small \
         --mode offline \
         --num_iterations 5 \
@@ -12,10 +12,10 @@ Usage:
         --save_path ./results
 
     # Eval-only (evaluate a specific prompt on test set)
-    python -m eval.mind2web2.run_apex \
+    python -m eval.mind2web2.run_sage \
         --task_name mind2web2 \
         --mode eval_only \
-        --initial_prompt_path ./results/apex_run_.../best_prompt.txt \
+        --initial_prompt_path ./results/sage_run_.../best_prompt.txt \
         --save_path ./results
 """
 import os
@@ -23,11 +23,11 @@ import json
 import argparse
 
 from .data_processor import DataProcessor, load_data
-from apex import APEX
+from sage import SAGE
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="APEX System — Mind2Web (~50 candidates)")
+    parser = argparse.ArgumentParser(description="SAGE System — Mind2Web (~50 candidates)")
 
     # Task
     parser.add_argument("--task_name", type=str, required=True,
@@ -59,7 +59,7 @@ def parse_args():
                         choices=["low", "medium", "high"],
                         help="Agent effort level")
 
-    # APEX configuration
+    # SAGE configuration
     parser.add_argument("--num_iterations", type=int, default=10,
                         help="Number of optimization iterations")
     parser.add_argument("--num_prompts", type=int, default=3,
@@ -75,7 +75,7 @@ def parse_args():
 
     # Resume
     parser.add_argument("--resume_from", type=str, default=None,
-                        help="Path to a previous APEX run directory to continue from")
+                        help="Path to a previous SAGE run directory to continue from")
 
     # Output
     parser.add_argument("--save_path", type=str, required=True,
@@ -120,7 +120,7 @@ def main():
     args = parse_args()
 
     print(f"\n{'=' * 60}")
-    print("APEX SYSTEM — Mind2Web (~50 candidates)")
+    print("SAGE SYSTEM — Mind2Web (~50 candidates)")
     print(f"{'=' * 60}")
     print(f"Task: {args.task_name}")
     print(f"Mode: {args.mode.upper().replace('_', ' ')}")
@@ -152,7 +152,7 @@ def main():
     else:
         print("Using default task prompt as initial prompt\n")
 
-    apex_system = APEX(
+    sage_system = SAGE(
         api_provider=args.api_provider,
         task_model=args.task_model,
         max_tokens=args.max_tokens,
@@ -174,7 +174,7 @@ def main():
     if args.resume_from:
         config["resume_from"] = args.resume_from
 
-    apex_system.run(
+    sage_system.run(
         mode=args.mode,
         train_samples=train_samples,
         test_samples=test_samples,

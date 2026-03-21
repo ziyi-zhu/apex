@@ -1,5 +1,5 @@
 """
-Investigator agent prompt for the APEX pipeline.
+Investigator agent prompt for the SAGE pipeline.
 Deep-dives into a specific error-pattern hypothesis with evidence.
 """
 

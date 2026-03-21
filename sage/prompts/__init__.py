@@ -1,5 +1,5 @@
 """
-APEX prompt templates for the multi-agent prompt engineering pipeline.
+SAGE prompt templates for the multi-agent prompt engineering pipeline.
 """
 
 from .orchestrator import ORCHESTRATOR_SYSTEM_PROMPT

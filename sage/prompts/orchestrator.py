@@ -1,5 +1,5 @@
 """
-Orchestrator system prompt for the APEX multi-agent pipeline.
+Orchestrator system prompt for the SAGE multi-agent pipeline.
 """
 
 ORCHESTRATOR_SYSTEM_PROMPT = """\

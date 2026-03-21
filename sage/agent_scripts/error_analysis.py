@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Analyze error patterns in evaluation results from an APEX iteration.
+Analyze error patterns in evaluation results from a SAGE iteration.
 
 Works for both FiNER (XBRL tag classification) and Formula (financial calculation) tasks.
 

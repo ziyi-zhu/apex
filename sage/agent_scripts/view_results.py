@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-View and filter evaluation results from an APEX iteration.
+View and filter evaluation results from a SAGE iteration.
 
 Usage:
     python view_results.py                       # Show summary + first 10 errors
@@ -122,7 +122,7 @@ def print_result(r, task, show_response=False):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="View and filter evaluation results from an APEX iteration"
+        description="View and filter evaluation results from a SAGE iteration"
     )
     parser.add_argument("--incorrect", action="store_true", help="Show only incorrect results")
     parser.add_argument("--correct", action="store_true", help="Show only correct results")
